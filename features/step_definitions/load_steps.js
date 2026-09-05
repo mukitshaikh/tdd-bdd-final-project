@@ -4,7 +4,11 @@ const axios = require('axios');
 const API_URL = process.env.API_URL || 'http://localhost:3000/products';
 
 Before(async function () {
-  await axios.delete(API_URL);
+  const response = await axios.get(API_URL);
+
+  for (const product of response.data) {
+    await axios.delete(`${API_URL}/${product.id}`);
+  }
 });
 
 Given('the following products', async function (dataTable) {
