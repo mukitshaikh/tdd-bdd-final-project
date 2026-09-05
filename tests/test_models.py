@@ -21,15 +21,17 @@ Test cases can be run with:
 
 While debugging just these tests it's convenient to use this:
     nosetests --stop tests/test_models.py:TestProductModel
-
 """
+
 import os
 import logging
 import unittest
 from decimal import Decimal
-from service.models import Product, Category, db
+
+from service.models import Product, Category, db, DataValidationError
 from service import app
 from tests.factories import ProductFactory
+
 
 DATABASE_URI = os.getenv(
     "DATABASE_URI", "postgresql://postgres:postgres@localhost:5432/postgres"
@@ -72,7 +74,13 @@ class TestProductModel(unittest.TestCase):
 
     def test_create_a_product(self):
         """It should Create a product and assert that it exists"""
-        product = Product(name="Fedora", description="A red hat", price=12.50, available=True, category=Category.CLOTHS)
+        product = Product(
+            name="Fedora",
+            description="A red hat",
+            price=12.50,
+            available=True,
+            category=Category.CLOTHS,
+        )
         self.assertEqual(str(product), "<Product Fedora id=[None]>")
         self.assertTrue(product is not None)
         self.assertEqual(product.id, None)
@@ -86,13 +94,17 @@ class TestProductModel(unittest.TestCase):
         """It should Create a product and add it to the database"""
         products = Product.all()
         self.assertEqual(products, [])
+
         product = ProductFactory()
         product.id = None
         product.create()
+
         # Assert that it was assigned an id and shows up in the database
         self.assertIsNotNone(product.id)
+
         products = Product.all()
         self.assertEqual(len(products), 1)
+
         # Check that it matches the original product
         new_product = products[0]
         self.assertEqual(new_product.name, product.name)
@@ -210,3 +222,125 @@ class TestProductModel(unittest.TestCase):
 
         for product in found:
             self.assertEqual(product.category, category)
+
+    ######################################################################
+    #  A D D I T I O N A L   C O V E R A G E   T E S T S
+    ######################################################################
+
+    def test_update_with_empty_id(self):
+        """It should raise DataValidationError when updating without an ID"""
+        product = ProductFactory()
+        product.id = None
+
+        with self.assertRaises(DataValidationError):
+            product.update()
+
+    def test_deserialize_with_invalid_available_type(self):
+        """It should reject an invalid available value"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        data["available"] = "true"
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_invalid_attribute(self):
+        """It should reject an invalid category"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        data["category"] = "INVALID_CATEGORY"
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_missing_name(self):
+        """It should reject a product with a missing name"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        del data["name"]
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_missing_description(self):
+        """It should reject a product with a missing description"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        del data["description"]
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_missing_price(self):
+        """It should reject a product with a missing price"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        del data["price"]
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_missing_available(self):
+        """It should reject a product with a missing available field"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        del data["available"]
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_missing_category(self):
+        """It should reject a product with a missing category"""
+        product = ProductFactory()
+
+        data = product.serialize()
+        del data["category"]
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(data)
+
+    def test_deserialize_with_none_data(self):
+        """It should reject None as product data"""
+        product = ProductFactory()
+
+        with self.assertRaises(DataValidationError):
+            product.deserialize(None)
+
+    def test_find_by_price_with_decimal(self):
+        """It should Find Products by Decimal price"""
+        product = ProductFactory()
+        product.price = Decimal("19.99")
+        product.create()
+
+        found = Product.find_by_price(Decimal("19.99"))
+
+        self.assertEqual(found.count(), 1)
+        self.assertEqual(found.first().id, product.id)
+
+    def test_find_by_price_with_string(self):
+        """It should Find Products by string price"""
+        product = ProductFactory()
+        product.price = Decimal("19.99")
+        product.create()
+
+        found = Product.find_by_price("19.99")
+
+        self.assertEqual(found.count(), 1)
+        self.assertEqual(found.first().id, product.id)
+
+    def test_find_by_price_with_string_spaces(self):
+        """It should Find Products by string price with quotes and spaces"""
+        product = ProductFactory()
+        product.price = Decimal("19.99")
+        product.create()
+
+        found = Product.find_by_price(' "19.99" ')
+
+        self.assertEqual(found.count(), 1)
+        self.assertEqual(found.first().id, product.id)
