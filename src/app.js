@@ -2,6 +2,7 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
+const path = require('path');
 
 const { initializeDatabase } = require('./database/connection');
 const productRoutes = require('./routes/products');
@@ -17,6 +18,11 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 /**
+ * Serve frontend static files
+ */
+app.use(express.static(path.join(__dirname, '../service/static')));
+
+/**
  * Health check
  */
 app.get('/health', (req, res) => {
@@ -27,7 +33,7 @@ app.get('/health', (req, res) => {
  * Root endpoint
  */
 app.get('/', (req, res) => {
-  res.status(200).send('Product Catalog Administration');
+  res.sendFile(path.join(__dirname, '../service/static/index.html'));
 });
 
 /**
