@@ -59,6 +59,25 @@ describe('Product Routes', () => {
       expect(response.status).toBe(400);
       expect(response.body.message).toBe('Invalid category');
     });
+
+    test('should return 400 when product creation fails', async () => {
+      const originalCreate = Product.create;
+
+      Product.create = jest.fn().mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const product = ProductFactory.build();
+
+      const response = await request(app)
+        .post('/products')
+        .send(product);
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Database error');
+
+      Product.create = originalCreate;
+    });
   });
 
   describe('GET /products', () => {
@@ -140,6 +159,22 @@ describe('Product Routes', () => {
         expect(product.available).toBe(true);
       });
     });
+
+    test('should return 500 when listing products fails', async () => {
+      const originalFindAll = Product.findAll;
+
+      Product.findAll = jest.fn().mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .get('/products');
+
+      expect(response.status).toBe(500);
+      expect(response.body.message).toBe('Database error');
+
+      Product.findAll = originalFindAll;
+    });
   });
 
   describe('GET /products/:id', () => {
@@ -161,6 +196,22 @@ describe('Product Routes', () => {
 
       expect(response.status).toBe(404);
       expect(response.body.message).toContain('was not found');
+    });
+
+    test('should return 404 when retrieving a product fails', async () => {
+      const originalFindByPk = Product.findByPk;
+
+      Product.findByPk = jest.fn().mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .get('/products/1');
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toContain('was not found');
+
+      Product.findByPk = originalFindByPk;
     });
   });
 
@@ -207,6 +258,25 @@ describe('Product Routes', () => {
       expect(response.status).toBe(400);
       expect(response.body.message).toBe('Invalid category');
     });
+
+    test('should return 400 when updating a product fails', async () => {
+      const originalFindByPk = Product.findByPk;
+
+      Product.findByPk = jest.fn().mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .put('/products/1')
+        .send({
+          name: 'Updated Product'
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Database error');
+
+      Product.findByPk = originalFindByPk;
+    });
   });
 
   describe('DELETE /products/:id', () => {
@@ -228,6 +298,22 @@ describe('Product Routes', () => {
 
       expect(response.status).toBe(404);
       expect(response.body.message).toContain('was not found');
+    });
+
+    test('should return 404 when deleting a product fails', async () => {
+      const originalFindByPk = Product.findByPk;
+
+      Product.findByPk = jest.fn().mockRejectedValue(
+        new Error('Database error')
+      );
+
+      const response = await request(app)
+        .delete('/products/1');
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toContain('was not found');
+
+      Product.findByPk = originalFindByPk;
     });
   });
 });

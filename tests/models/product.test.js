@@ -78,6 +78,16 @@ describe('Product Model', () => {
       expect(products.every(p => p.available === true)).toBe(true);
     });
 
+    test('should find available products by default', async () => {
+      await ProductFactory.create({ available: true });
+      await ProductFactory.create({ available: false });
+
+      const products = await Product.findByAvailability();
+
+      expect(products).toHaveLength(1);
+      expect(products[0].available).toBe(true);
+    });
+
     test('should find products by category', async () => {
       await ProductFactory.create({ category: Category.FOOD });
       await ProductFactory.create({ category: Category.FOOD });
